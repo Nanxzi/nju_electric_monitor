@@ -38,3 +38,69 @@
 2026-12-06 11:05:29,905 - INFO - 在页面源码中查找电量信息...
 2026-12-06 11:05:29,912 - WARNING - 未能提取到剩余电量信息
 2026-12-06 11:05:29,912 - ERROR - 提取剩余电量失败，认为本次监控流程未成功，将交由上层重试
+2026-12-06 11:51:24,412 - INFO - Matplotlib 字体设置：使用回退字体列表，首选可用字体: Noto Sans CJK SC
+2026-12-06 11:51:25,498 - INFO - 使用指定 ChromeDriver: /usr/bin/chromedriver
+2026-12-06 11:51:25,548 - INFO - ddddocr 识别器初始化成功
+2026-12-06 11:51:25,634 - INFO - captcha-recognizer 滑块识别模型初始化成功
+2026-12-06 11:51:25,635 - INFO - 开始南京大学电费监控流程（自动无头模式）
+2026-12-06 11:51:25,635 - INFO - 已初始化并清空验证码图片目录: /home/runner/work/nju_electric_monitor/nju_electric_monitor/src/../data/captcha_workflow
+2026-12-06 11:51:25,635 - INFO - 正在打开页面: https://epay.nju.edu.cn/epay/h5/nju/electric/index
+2026-12-06 11:51:34,801 - INFO - 等待登录表单加载...
+2026-12-06 11:51:34,806 - INFO - 登录表单已加载
+2026-12-06 11:51:34,806 - INFO - 开始填写登录表单...
+2026-12-06 11:51:34,814 - INFO - 账号密码表单不可见（页面 is_userNameLogin=false），尝试切换到“账号登录”...
+2026-12-06 11:51:34,827 - INFO - 已渲染隐藏的账号密码登录表单
+2026-12-06 11:51:34,903 - INFO - 用户名填写完成
+2026-12-06 11:51:34,940 - INFO - 密码填写完成
+2026-12-06 11:51:34,961 - INFO - 未检测到任何验证方式
+2026-12-06 11:51:34,961 - INFO - 登录前验证方式检测: none
+2026-12-06 11:51:34,961 - INFO - 未检测到传统验证码，点击登录按钮...
+2026-12-06 11:51:34,961 - INFO - 查找并点击登录按钮...
+2026-12-06 11:51:34,973 - INFO - 通过 ID=login_submit 找到可见的登录按钮
+2026-12-06 11:51:35,004 - INFO - 已点击登录按钮
+2026-12-06 11:51:42,023 - INFO - 检测到滑块验证（sliderDiv）
+2026-12-06 11:51:42,023 - INFO - 登录后验证方式检测: slider
+2026-12-06 11:51:42,023 - INFO - 开始处理滑块验证...
+2026-12-06 11:51:43,533 - INFO - 滑块验证第 1/3 轮尝试
+2026-12-06 11:51:43,827 - INFO - 滑块缺口 box=[174,67,216,105], confidence=0.948, 截图=278px, DOM=278px, 缩放=1.00x, 拖拽偏移=174px
+2026-12-06 11:51:43,827 - INFO - 滑块拖拽尝试 1/2 (偏移=174px)
+2026-12-06 11:52:11,994 - WARNING - 滑块拖拽第 1 次未通过验证
+2026-12-06 11:52:12,994 - INFO - 滑块拖拽尝试 2/2 (偏移=174px)
+2026-12-06 11:52:41,334 - WARNING - 滑块拖拽第 2 次未通过验证
+2026-12-06 11:52:41,334 - ERROR - 滑块验证 2 次尝试均失败
+2026-12-06 11:52:41,334 - WARNING - 第 1 轮滑块拖拽失败
+2026-12-06 11:52:42,334 - INFO - 滑块验证第 2/3 轮尝试
+2026-12-06 11:52:42,549 - INFO - 滑块缺口 box=[121,87,166,125], confidence=0.959, 截图=280px, DOM=280px, 缩放=1.00x, 拖拽偏移=121px
+2026-12-06 11:52:42,550 - INFO - 滑块拖拽尝试 1/2 (偏移=121px)
+2026-12-06 11:53:00,680 - WARNING - 滑块后回到登录页，错误提示: ['Login credentials are not available']
+2026-12-06 11:53:00,773 - WARNING - 滑块后回到登录页，错误提示: ['Login credentials are not available']
+2026-12-06 11:53:00,773 - WARNING - 滑块拖拽第 1 次未通过验证
+2026-12-06 11:53:01,774 - INFO - 滑块拖拽尝试 2/2 (偏移=121px)
+2026-12-06 11:53:01,789 - ERROR - 未找到滑块按钮
+2026-12-06 11:53:01,789 - WARNING - 第 2 轮滑块拖拽失败
+2026-12-06 11:53:02,789 - INFO - 滑块验证第 3/3 轮尝试
+2026-12-06 11:53:02,795 - ERROR - 截取滑块 canvas 失败: Message: no such element: Unable to locate element: {"method":"css selector","selector":"canvas.block"}
+  (Session info: chrome=158.0.8127.88); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception
+Stacktrace:
+#0 0x634d9270a23a <unknown>
+#1 0x634d927ac3c5 <unknown>
+#2 0x634d927f72e1 <unknown>
+#3 0x634d927f74e1 <unknown>
+#4 0x634d92839c14 <unknown>
+#5 0x634d92836e73 <unknown>
+#6 0x634d927ea854 <unknown>
+#7 0x634d927eb8f1 <unknown>
+#8 0x634d922a4749 <unknown>
+#9 0x634d922a3af0 <unknown>
+#10 0x634d92c2c9fa <unknown>
+#11 0x634d924cd1ae <unknown>
+#12 0x634d926026f1 <unknown>
+#13 0x634d92602648 <unknown>
+#14 0x634d92c44ec9 <unknown>
+#15 0x634d92c4a117 <unknown>
+#16 0x74133cd4fdba <unknown>
+#17 0x74133cde358c <unknown>
+
+2026-12-06 11:53:02,795 - WARNING - 第 3 轮未能截取滑块 canvas
+2026-12-06 11:53:02,795 - ERROR - 滑块验证所有轮次均未能截取 canvas
+2026-12-06 11:53:02,795 - ERROR - 验证码处理或登录过程失败
