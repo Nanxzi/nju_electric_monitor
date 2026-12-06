@@ -168,16 +168,29 @@ try:
             lf.write(f"Running workflow script: {workflow_path}\n")
             lf.flush()
 
-            result = subprocess.run(
+            # 同时把子进程输出写到日志文件和标准输出，便于在 GitHub Actions 日志中直接看到错误
+            proc = subprocess.Popen(
                 [sys.executable, workflow_path],
-                stdout=lf,
-                stderr=lf,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                bufsize=1,
             )
-
-            if result.returncode != 0:
-                lf.write(f"Workflow script exited with code {result.returncode}\n")
+            for line in proc.stdout:
+                lf.write(line)
                 lf.flush()
-                raise SystemExit(result.returncode)
+                try:
+                    print(line, end='', flush=True)
+                except Exception:
+                    pass
+            result_code = proc.wait()
+
+            if result_code != 0:
+                lf.write(f"Workflow script exited with code {result_code}\n")
+                lf.flush()
+                raise SystemExit(result_code)
 
         except Exception:
             # 记录任何在运行 workflow 脚本时发生的异常

@@ -406,43 +406,135 @@ class NJUElectricMonitor:
         """等待登录表单加载"""
         try:
             self.logger.info("等待登录表单加载...")
-            # 等待用户名输入框出现
-            username_input = self.wait.until(
-                EC.presence_of_element_located((By.ID, "username"))
-            )
+
+            # 新版统一认证页面会把登录表单模板复制到 #loginViewDiv 中渲染，
+            # 页面源码里还保留着若干隐藏的同名 ID 模板；这里优先等待可见副本出现
+            def _form_ready(driver):
+                if driver.find_elements(By.CSS_SELECTOR, "#loginViewDiv #username"):
+                    return True
+                try:
+                    return any(el.is_displayed() for el in driver.find_elements(By.ID, "username"))
+                except Exception:
+                    return False
+
+            self.wait.until(_form_ready)
             self.logger.info("登录表单已加载")
             return True
         except TimeoutException:
             self.logger.warning("登录表单加载超时")
             return False
-    
+
+    def _find_visible_element(self, by, value):
+        """查找第一个可见且可用的元素（页面中存在多个同 ID 的隐藏模板，不能直接用 find_element）"""
+        try:
+            for element in self.driver.find_elements(by, value):
+                try:
+                    if element.is_displayed() and element.is_enabled():
+                        return element
+                except Exception:
+                    continue
+        except Exception as e:
+            self.logger.warning(f"查找元素失败 ({by}={value}): {e}")
+        return None
+
+    def _fill_input(self, element, value):
+        """填写输入框；send_keys 失败（如 readonly/不可交互）时退化为 JS 赋值并触发事件"""
+        try:
+            element.clear()
+            element.send_keys(value)
+            return True
+        except Exception as e:
+            self.logger.warning(f"send_keys 填写失败，改用 JS 赋值: {e}")
+            try:
+                self.driver.execute_script(
+                    "const el = arguments[0], v = arguments[1];"
+                    "el.removeAttribute('readonly');"
+                    "el.removeAttribute('disabled');"
+                    "el.focus();"
+                    "const setter = Object.getOwnPropertyDescriptor("
+                    "window.HTMLInputElement.prototype, 'value').set;"
+                    "setter.call(el, v);"
+                    "el.dispatchEvent(new Event('input', {bubbles: true}));"
+                    "el.dispatchEvent(new Event('change', {bubbles: true}));",
+                    element,
+                    value,
+                )
+                return True
+            except Exception as e2:
+                self.logger.error(f"JS 填写输入框失败: {e2}")
+                return False
+
     def fill_login_form(self):
-        """填写登录表单"""
+        """填写登录表单（账号密码登录）"""
         try:
             self.logger.info("开始填写登录表单...")
-            
-            # 填写用户名 - 使用精确的ID选择器
+
+            # 新版统一认证页面默认可能停留在“验证码登录”页签：该页签只有 #username，
+            # 没有可见的 #password，直接按 ID 查找会命中隐藏模板并报
+            # “element not interactable”。因此先确保切换到“账号登录”页签。
+            password_input = self._find_visible_element(
+                By.CSS_SELECTOR, ".login-main .m-account #password"
+            )
+            if password_input is None:
+                self.logger.info("当前不在账号密码登录页，尝试切换到“账号登录”...")
+                switched = False
+                tab = self._find_visible_element(By.ID, "userNameLogin_a")
+                if tab is not None:
+                    try:
+                        tab.click()
+                        switched = True
+                        self.logger.info("已点击“账号登录”页签")
+                    except Exception as e:
+                        self.logger.warning(f"点击“账号登录”页签失败: {e}")
+                if not switched:
+                    try:
+                        self.driver.execute_script("showTabHeadAndDiv('userNameLogin', 1)")
+                        switched = True
+                        self.logger.info("已通过脚本切换到“账号登录”")
+                    except Exception as e:
+                        self.logger.warning(f"通过脚本切换登录方式失败: {e}")
+
+                if switched:
+                    password_input = self._find_visible_element(
+                        By.CSS_SELECTOR, ".login-main .m-account #password"
+                    )
+
+            if password_input is None:
+                self.logger.error("未找到可用的密码输入框")
+                return False
+
+            # 页面加载或切换页签后，reloadInput() 会临时给密码框加 readonly，等待其移除
             try:
-                username_input = self.driver.find_element(By.ID, "username")
-                username_input.clear()
-                username_input.send_keys(self.username)
-                self.logger.info("用户名填写完成")
-            except NoSuchElementException:
+                WebDriverWait(self.driver, 5).until(
+                    lambda d: d.execute_script(
+                        "const el = arguments[0];"
+                        "return !el.hasAttribute('readonly') && !el.disabled"
+                        " && el.getBoundingClientRect().height > 0;",
+                        password_input,
+                    )
+                )
+            except Exception as e:
+                self.logger.warning(f"等待密码输入框可交互超时: {e}")
+
+            username_input = self._find_visible_element(
+                By.CSS_SELECTOR, ".login-main .m-account #username"
+            )
+            if username_input is None:
                 self.logger.error("未找到用户名输入框")
                 return False
-            
-            # 填写密码 - 使用精确的ID选择器
-            try:
-                password_input = self.driver.find_element(By.ID, "password")
-                password_input.clear()
-                password_input.send_keys(self.password)
-                self.logger.info("密码填写完成")
-            except NoSuchElementException:
-                self.logger.error("未找到密码输入框")
+
+            if not self._fill_input(username_input, self.username):
+                self.logger.error("用户名填写失败")
                 return False
-            
+            self.logger.info("用户名填写完成")
+
+            if not self._fill_input(password_input, self.password):
+                self.logger.error("密码填写失败")
+                return False
+            self.logger.info("密码填写完成")
+
             return True
-            
+
         except Exception as e:
             self.logger.error(f"填写登录表单时出错: {e}")
             return False
@@ -1253,13 +1345,15 @@ class NJUElectricMonitor:
             login_button = None
 
             # 1) 优先按 id 查找（兼容 <a id="login_submit">）
+            # 页面中可能存在多个同 ID 的登录按钮（隐藏模板 + 可见副本），只取可见的那个
             try:
-                btn = self.driver.find_element(By.ID, "login_submit")
-                if btn.is_displayed() and btn.is_enabled():
-                    login_button = btn
-                    self.logger.info("通过 ID=login_submit 找到登录按钮")
-            except NoSuchElementException:
-                pass
+                for btn in self.driver.find_elements(By.ID, "login_submit"):
+                    if btn.is_displayed() and btn.is_enabled():
+                        login_button = btn
+                        self.logger.info("通过 ID=login_submit 找到可见的登录按钮")
+                        break
+            except Exception as e:
+                self.logger.warning(f"通过 ID 查找登录按钮出错: {e}")
 
             # 2) 若未找到，再按你提供的 XPath 规则查找第一个匹配的 <a>
             if login_button is None:
