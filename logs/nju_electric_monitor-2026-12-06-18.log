@@ -1,0 +1,14 @@
+2026-12-06 10:45:21,465 - INFO - Matplotlib 字体设置：使用回退字体列表，首选可用字体: Noto Sans CJK SC
+2026-12-06 10:45:22,901 - INFO - 使用指定 ChromeDriver: /usr/bin/chromedriver
+2026-12-06 10:45:23,042 - INFO - ddddocr 识别器初始化成功
+2026-12-06 10:45:23,182 - INFO - captcha-recognizer 滑块识别模型初始化成功
+2026-12-06 10:45:23,183 - INFO - 开始南京大学电费监控流程（自动无头模式）
+2026-12-06 10:45:23,183 - INFO - 已初始化并清空验证码图片目录: /home/runner/work/nju_electric_monitor/nju_electric_monitor/src/../data/captcha_workflow
+2026-12-06 10:45:23,183 - INFO - 正在打开页面: https://epay.nju.edu.cn/epay/h5/nju/electric/index
+2026-12-06 10:45:34,286 - INFO - 等待登录表单加载...
+2026-12-06 10:45:34,295 - INFO - 登录表单已加载
+2026-12-06 10:45:34,295 - INFO - 开始填写登录表单...
+2026-12-06 10:45:34,300 - INFO - 当前不在账号密码登录页，尝试切换到“账号登录”...
+2026-12-06 10:45:34,313 - INFO - 已通过脚本切换到“账号登录”
+2026-12-06 10:45:34,317 - ERROR - 未找到可用的密码输入框
+2026-12-06 10:45:34,318 - ERROR - 填写登录表单失败
