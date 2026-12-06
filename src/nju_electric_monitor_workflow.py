@@ -20,6 +20,7 @@ import json
 import os
 import random
 from datetime import datetime
+from urllib.parse import urlparse
 try:
     # Python 3.9+ 内置 zoneinfo
     from zoneinfo import ZoneInfo
@@ -314,6 +315,12 @@ class NJUElectricMonitor:
                 self.driver = webdriver.Chrome(options=chrome_options)
                 self.logger.info("未找到本地 ChromeDriver，使用 Selenium Manager 自动管理驱动")
 
+            # 限制页面加载时间，避免网络异常时长时间挂起
+            try:
+                self.driver.set_page_load_timeout(60)
+            except Exception as e:
+                self.logger.warning(f"设置页面加载超时失败: {e}")
+
             self.wait = WebDriverWait(self.driver, 20)
         except Exception as e:
             self.logger.error(f"浏览器驱动初始化失败: {e}")
@@ -423,6 +430,83 @@ class NJUElectricMonitor:
         except TimeoutException:
             self.logger.warning("登录表单加载超时")
             return False
+
+    @staticmethod
+    def _is_electric_page(url):
+        """判断 URL 是否真的在 epay 电费页（只看 host 和 path，避免被 service 参数误判）"""
+        try:
+            parsed = urlparse(url or "")
+        except Exception:
+            return False
+        return (parsed.netloc.lower().endswith("epay.nju.edu.cn")
+                and "electric" in parsed.path.lower())
+
+    @staticmethod
+    def _is_auth_login_page(url):
+        """判断 URL 是否停留在统一认证登录页"""
+        try:
+            parsed = urlparse(url or "")
+        except Exception:
+            return False
+        return ("authserver.nju.edu.cn" in parsed.netloc.lower()
+                and "/login" in parsed.path.lower())
+
+    def _get_login_error_texts(self):
+        """读取登录页可见的错误提示（兼容新版 #showErrorTip 与旧版提示元素）"""
+        selectors = [
+            "#showErrorTip", "#pwdErrorTip", "#nameErrorTip", "#captchaErrorTip",
+            "#msg1", ".form-errorTip", ".toast-message", ".toast",
+        ]
+        texts = []
+        for selector in selectors:
+            try:
+                for element in self.driver.find_elements(By.CSS_SELECTOR, selector):
+                    try:
+                        if element.is_displayed():
+                            text = (element.text or "").strip()
+                            if text and text not in texts:
+                                texts.append(text)
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+        return texts
+
+    def _wait_slider_result(self, timeout=10):
+        """滑块拖拽后等待页面给出明确结果。
+
+        返回 True：已跳转到电费页（或出现成功标记）；
+        返回 False：超时仍无明确结果（滑块还在 / 回到登录页等）。
+        """
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                current_url = self.driver.current_url or ""
+            except Exception:
+                current_url = ""
+
+            if self._is_electric_page(current_url):
+                self.logger.info(f"滑块验证通过：已跳转到电费页 {current_url}")
+                return True
+
+            for selector in ["[class*='success']", ".verify-success", ".sliderContainer.success"]:
+                try:
+                    elem = self.driver.find_element(By.CSS_SELECTOR, selector)
+                    if elem.is_displayed():
+                        self.logger.info("滑块验证通过（检测到成功标记）")
+                        return True
+                except NoSuchElementException:
+                    pass
+
+            # 回到登录页且出现错误提示，说明本次验证/登录失败
+            if self._is_auth_login_page(current_url):
+                error_texts = self._get_login_error_texts()
+                if error_texts:
+                    self.logger.warning(f"滑块后回到登录页，错误提示: {error_texts}")
+                    return False
+
+            time.sleep(0.5)
+        return False
 
     def _check_page_accessible(self):
         """检查当前页面是否为 Chrome 网络错误页，返回 (是否可访问, 原因)"""
@@ -1052,27 +1136,22 @@ class NJUElectricMonitor:
                 actions.release().perform()
                 time.sleep(2)
 
-                # 检查验证结果
-                # 成功标志：sliderDiv 消失 或 出现成功标记
-                try:
-                    slider_div = self.driver.find_element(By.ID, "sliderDiv")
-                    if not slider_div.is_displayed():
-                        self.logger.info("滑块验证通过（sliderDiv 已消失）")
-                        return True
-                except NoSuchElementException:
-                    self.logger.info("滑块验证通过（sliderDiv 元素不存在）")
+                # 检查验证结果：以是否真正跳转到电费页为准，
+                # 不能只看 sliderDiv 消失（页面刷新回登录页时它也会消失）
+                if self._wait_slider_result(timeout=10):
                     return True
 
-                for selector in ["[class*='success']", ".verify-success", ".sliderContainer.success"]:
-                    try:
-                        elem = self.driver.find_element(By.CSS_SELECTOR, selector)
-                        if elem.is_displayed():
-                            self.logger.info("滑块验证通过（检测到成功标记）")
-                            return True
-                    except NoSuchElementException:
-                        pass
-
-                self.logger.warning(f"滑块拖拽第 {attempt} 次未通过验证")
+                try:
+                    current_url = self.driver.current_url or ""
+                except Exception:
+                    current_url = ""
+                if self._is_auth_login_page(current_url):
+                    error_texts = self._get_login_error_texts()
+                    if error_texts:
+                        self.logger.warning(f"滑块后回到登录页，错误提示: {error_texts}")
+                    self.logger.warning(f"滑块拖拽第 {attempt} 次未通过验证")
+                else:
+                    self.logger.warning(f"滑块拖拽第 {attempt} 次未能在 10 秒内确认结果")
 
             except Exception as e:
                 self.logger.error(f"滑块拖拽第 {attempt} 次出错: {e}")
@@ -1500,43 +1579,33 @@ class NJUElectricMonitor:
                 except Exception:
                     continue
 
-            # 回退：在页面源码中搜索关键字
-            try:
-                source = self.driver.page_source
-                if any(kw in source for kw in keywords_cn):
-                    self.logger.info("在页面源码中检测到中文验证码错误提示")
-                    return True
-                lower_source = source.lower()
-                if any(kw in lower_source for kw in keywords_en):
-                    self.logger.info("在页面源码中检测到英文验证码错误提示")
-                    return True
-            except Exception:
-                pass
-
             return False
         except Exception as e:
             self.logger.warning(f"检测验证码错误提示时出错: {e}")
             return False
     
     def wait_for_login_success(self):
-        """等待登录成功"""
+        """等待登录成功（严格判断 host/path，避免被 service 查询参数误判）"""
         try:
             self.logger.info("等待登录成功...")
-            # 最多等待 15 秒，直到跳转到电费页面
+            # 最多等待 15 秒，直到真正进入 epay 电费页
             try:
                 WebDriverWait(self.driver, 15).until(
-                    lambda d: "epay.nju.edu.cn" in d.current_url.lower()
-                    and "electric" in d.current_url.lower()
+                    lambda d: self._is_electric_page(d.current_url)
                 )
             except Exception:
                 # 未在预期时间内跳转到电费页面，检查当前 URL
-                current_url = self.driver.current_url
-                lower_url = current_url.lower()
+                try:
+                    current_url = self.driver.current_url or ""
+                except Exception:
+                    current_url = ""
 
                 # 仍然停留在统一认证登录页，视为登录失败
-                if "authserver.nju.edu.cn" in lower_url and "login" in lower_url:
+                if self._is_auth_login_page(current_url):
                     self.logger.error(f"仍停留在统一认证登录页，当前 URL: {current_url}")
-                    # 如果有验证码错误提示，也一并记录，方便排查
+                    error_texts = self._get_login_error_texts()
+                    if error_texts:
+                        self.logger.error(f"登录页错误提示: {error_texts}")
                     if self.has_captcha_error():
                         self.logger.error("登录失败可能由验证码错误导致")
                     return False
@@ -1548,7 +1617,7 @@ class NJUElectricMonitor:
             # 成功跳转到电费页面
             self.logger.info(f"检测到已跳转到电费页面: {self.driver.current_url}")
             return True
-                
+
         except Exception as e:
             self.logger.error(f"等待登录成功时出错: {e}")
             return False
