@@ -1,0 +1,34 @@
+2026-12-06 08:21:53,823 - INFO - Matplotlib 字体设置：使用回退字体列表，首选可用字体: Noto Sans CJK SC
+2026-12-06 08:21:55,908 - INFO - 使用指定 ChromeDriver: /usr/bin/chromedriver
+2026-12-06 08:21:56,041 - INFO - ddddocr 识别器初始化成功
+2026-12-06 08:21:56,192 - INFO - captcha-recognizer 滑块识别模型初始化成功
+2026-12-06 08:21:56,192 - INFO - 开始南京大学电费监控流程（自动无头模式）
+2026-12-06 08:21:56,192 - INFO - 已初始化并清空验证码图片目录: /home/runner/work/nju_electric_monitor/nju_electric_monitor/src/../data/captcha_workflow
+2026-12-06 08:21:56,192 - INFO - 正在打开页面: https://epay.nju.edu.cn/epay/h5/nju/electric/index
+2026-12-06 08:22:07,912 - INFO - 等待登录表单加载...
+2026-12-06 08:22:07,920 - INFO - 登录表单已加载
+2026-12-06 08:22:07,920 - INFO - 开始填写登录表单...
+2026-12-06 08:22:07,994 - INFO - 用户名填写完成
+2026-12-06 08:22:08,015 - ERROR - 填写登录表单时出错: Message: element not interactable
+  (Session info: chrome=158.0.8127.88)
+Stacktrace:
+#0 0x6357cef3e23a <unknown>
+#1 0x6357cefe0252 <unknown>
+#2 0x6357cf0227b2 <unknown>
+#3 0x6357cf02042d <unknown>
+#4 0x6357cf020379 <unknown>
+#5 0x6357cf06ae73 <unknown>
+#6 0x6357cf01e854 <unknown>
+#7 0x6357cf01f8f1 <unknown>
+#8 0x6357cead8749 <unknown>
+#9 0x6357cead7af0 <unknown>
+#10 0x6357cf4609fa <unknown>
+#11 0x6357ced011ae <unknown>
+#12 0x6357cee366f1 <unknown>
+#13 0x6357cee36648 <unknown>
+#14 0x6357cf478ec9 <unknown>
+#15 0x6357cf47e117 <unknown>
+#16 0x74589a1c8dba <unknown>
+#17 0x74589a25c58c <unknown>
+
+2026-12-06 08:22:08,015 - ERROR - 填写登录表单失败
