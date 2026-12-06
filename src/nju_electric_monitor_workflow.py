@@ -424,6 +424,43 @@ class NJUElectricMonitor:
             self.logger.warning("登录表单加载超时")
             return False
 
+    def _check_page_accessible(self):
+        """检查当前页面是否为 Chrome 网络错误页，返回 (是否可访问, 原因)"""
+        try:
+            current_url = (self.driver.current_url or '').strip()
+        except Exception:
+            current_url = ''
+
+        if current_url.lower().startswith('chrome-error://'):
+            return False, '浏览器停留在网络错误页（chrome-error://）'
+
+        try:
+            title = (self.driver.title or '').strip()
+        except Exception:
+            title = ''
+        lowered_title = title.lower()
+        if ('无法访问' in title or "can't be reached" in lowered_title
+                or 'can’t be reached' in lowered_title):
+            return False, f'页面标题: {title}'
+
+        try:
+            body_text = self.driver.find_element(By.TAG_NAME, 'body').text or ''
+        except Exception:
+            body_text = ''
+
+        keywords = [
+            '无法访问', '关闭了连接', '检查代理和防火墙',
+            "this site can't be reached", 'this site can’t be reached',
+            'err_connection', 'err_name_not_resolved', 'err_timed_out',
+            'err_internet_disconnected', 'err_proxy_connection_failed',
+        ]
+        lowered = body_text.lower()
+        for keyword in keywords:
+            if keyword in lowered:
+                return False, f'页面提示网络错误（{keyword.upper()}）'
+
+        return True, ''
+
     def _find_visible_element(self, by, value):
         """查找第一个可见且可用的元素（页面中存在多个同 ID 的隐藏模板，不能直接用 find_element）"""
         try:
@@ -476,31 +513,53 @@ class NJUElectricMonitor:
                 By.CSS_SELECTOR, ".login-main .m-account #password"
             )
             if password_input is None:
-                self.logger.info("当前不在账号密码登录页，尝试切换到“账号登录”...")
-                switched = False
+                is_user_login = self.driver.execute_script(
+                    "return String(window.is_userNameLogin)"
+                )
+                self.logger.info(
+                    f"账号密码表单不可见（页面 is_userNameLogin={is_user_login}），"
+                    "尝试切换到“账号登录”..."
+                )
+
                 tab = self._find_visible_element(By.ID, "userNameLogin_a")
                 if tab is not None:
                     try:
                         tab.click()
-                        switched = True
                         self.logger.info("已点击“账号登录”页签")
                     except Exception as e:
                         self.logger.warning(f"点击“账号登录”页签失败: {e}")
-                if not switched:
-                    try:
-                        self.driver.execute_script("showTabHeadAndDiv('userNameLogin', 1)")
-                        switched = True
-                        self.logger.info("已通过脚本切换到“账号登录”")
-                    except Exception as e:
-                        self.logger.warning(f"通过脚本切换登录方式失败: {e}")
 
-                if switched:
-                    password_input = self._find_visible_element(
-                        By.CSS_SELECTOR, ".login-main .m-account #password"
-                    )
+                password_input = self._find_visible_element(
+                    By.CSS_SELECTOR, ".login-main .m-account #password"
+                )
+
+                if password_input is None:
+                    # 校外/CI 网络下服务端会设置 is_userNameLogin=false 并移除“账号登录”页签，
+                    # 但页面源码中仍保留隐藏的账号密码表单模板，这里手动渲染出来继续登录
+                    try:
+                        injected = self.driver.execute_script(
+                            "const tpl = document.getElementById('pwdLoginDiv');"
+                            "const view = document.getElementById('loginViewDiv');"
+                            "if (!tpl || !view) return false;"
+                            "view.innerHTML = tpl.innerHTML;"
+                            "view.querySelectorAll('.no-auto-input').forEach("
+                            "  el => el.removeAttribute('readonly'));"
+                            "return true;"
+                        )
+                    except Exception as e:
+                        injected = False
+                        self.logger.warning(f"渲染账号密码表单模板失败: {e}")
+
+                    if injected:
+                        self.logger.info("已渲染隐藏的账号密码登录表单")
+                        password_input = self._find_visible_element(
+                            By.CSS_SELECTOR, ".login-main .m-account #password"
+                        )
 
             if password_input is None:
-                self.logger.error("未找到可用的密码输入框")
+                self.logger.error(
+                    "未找到可用的密码输入框（当前网络环境可能被限制使用账号密码登录）"
+                )
                 return False
 
             # 页面加载或切换页签后，reloadInput() 会临时给密码框加 readonly，等待其移除
@@ -2063,8 +2122,27 @@ class NJUElectricMonitor:
             
             # 2. 打开页面
             self.logger.info(f"正在打开页面: {self.url}")
-            self.driver.get(self.url)
+            try:
+                self.driver.get(self.url)
+            except Exception as e:
+                self.logger.error(
+                    "无法打开南京大学电费页面，请检查当前网络能否直连 "
+                    "epay.nju.edu.cn / authserver.nju.edu.cn"
+                    "（使用境外 VPN/代理或境外 CI runner 时连接会被关闭）: "
+                    f"{str(e).splitlines()[0]}"
+                )
+                return False
             time.sleep(3)
+
+            # 检查是否落在 Chrome 网络错误页（如 ERR_CONNECTION_CLOSED）
+            accessible, reason = self._check_page_accessible()
+            if not accessible:
+                self.logger.error(
+                    f"无法访问南京大学统一认证页面：{reason}。"
+                    "请确认运行环境可直连 epay.nju.edu.cn / authserver.nju.edu.cn；"
+                    "境外 VPN/代理或境外 CI runner 会被拒绝连接（ERR_CONNECTION_CLOSED）"
+                )
+                return False
             # 测试模式：保存初始登录页快照
             self.save_page_snapshot("01_login_page_loaded")
             
